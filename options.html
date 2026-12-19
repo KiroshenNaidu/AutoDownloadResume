@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Download Auto-Resume settings</title>
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="switch.css">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
@@ -18,40 +19,41 @@
   -->
   <form id="settings-form" novalidate>
 
-    <div class="row check" data-info="The master switch. When off, the extension does nothing at all: broken downloads stay broken until you turn it back on. Your other settings are kept.">
+    <div class="row check" data-info="Turns the whole extension on or off. Your settings are kept while it&#x27;s off.">
       <label><input type="checkbox" class="switch" id="AUTO_RESUME_ENABLED">
         <strong>Automatically resume broken downloads</strong></label>
       <p class="hint">Turn off to pause the extension. Also on the toolbar button.</p>
     </div>
 
-    <div class="preset" data-info="Fills in settings for a very slow or unreliable connection: longer waits between tries, many more tries before giving up, no restarting big files, and half-finished downloads are kept. Press Save to keep them.">
+    <div class="preset" data-info="For connections that are slow (under about 2 Mbps) or drop often, like weak mobile signal. Waits longer between tries, tries many more times, and keeps half-finished files. Press Save afterwards.">
       <button type="button" id="slow-preset">Use slow-connection settings</button>
     </div>
 
     <section>
       <h2>Retrying</h2>
 
-      <div class="row" data-info="How quickly the first retry happens after a download breaks. Lower retries sooner, which suits short blips. Higher gives a slow router or a redialling connection time to come back before an attempt is used up.">
+      <div class="row" data-info="How long to wait before trying again. 1 is fine for most connections. If your router or mobile data takes a while to reconnect, try 5–10.">
         <label for="FIRST_RETRY_SECONDS">Wait before the first retry</label>
         <div class="control"><input type="number" id="FIRST_RETRY_SECONDS"> seconds</div>
         <p class="hint" data-for="FIRST_RETRY_SECONDS"></p>
       </div>
 
-      <div class="row" data-info="How fast the waits grow after each failure. Higher spaces retries out quickly, so a long outage uses up fewer attempts. 1 keeps every wait the same, which uses attempts up fastest.">
-        <label for="BACKOFF_MULTIPLIER">Make each retry wait longer by</label>
-        <div class="control">× <input type="number" id="BACKOFF_MULTIPLIER"></div>
+      <div class="row" data-info="If a download keeps failing, the extension waits a bit longer before each new try, so it doesn&#x27;t keep hammering a connection that is down. 2 is right for most people. If your internet cuts out often, try 1.5.">
+        <label for="BACKOFF_MULTIPLIER">How fast the wait grows</label>
+        <div class="control"><input type="number" id="BACKOFF_MULTIPLIER"> times longer each try</div>
         <p class="hint" data-for="BACKOFF_MULTIPLIER">
-          2 means 1s, 2s, 4s, 8s… 1 means always the same wait.
+          With 2, it waits 1 second, then 2, then 4, then 8, and so on.
+          With 1, it always waits the same time.
         </p>
       </div>
 
-      <div class="row" data-info="A cap on how long the waits can grow. Lower keeps retrying often, so it reconnects sooner after a long outage. Higher is gentler on the server, but a download can sit idle for a while after the connection is back.">
+      <div class="row" data-info="The longest it will ever wait between tries. 60 suits most people. If your connection often drops for several minutes, try 300.">
         <label for="MAX_RETRY_DELAY_SECONDS">Never wait longer than</label>
         <div class="control"><input type="number" id="MAX_RETRY_DELAY_SECONDS"> seconds</div>
         <p class="hint" data-for="MAX_RETRY_DELAY_SECONDS"></p>
       </div>
 
-      <div class="row" data-info="How stubborn it is. Higher keeps trying through longer stretches with no progress; lower gives up sooner on a download that is truly dead. Failures while you&#x27;re offline never count, and any progress resets the count.">
+      <div class="row" data-info="How many failed tries before it gives up. Tries while you&#x27;re offline don&#x27;t count, and any progress resets it. Stable connection: 30. Drops often: 100.">
         <label for="MAX_ATTEMPTS">Give up after</label>
         <div class="control"><input type="number" id="MAX_ATTEMPTS"> failures in a row</div>
         <p class="hint" data-for="MAX_ATTEMPTS">
@@ -68,18 +70,18 @@
         option then is to start again from 0 bytes.
       </p>
 
-      <div class="row check" data-info="Some servers can&#x27;t continue a download part-way. On: the download starts again from 0 bytes. Off: it&#x27;s left broken in the list for you to deal with.">
-        <label><input type="checkbox" id="RESTART_WHEN_CANNOT_RESUME">
+      <div class="row check" data-info="Some sites can&#x27;t continue a download part-way. On: start it again from 0. Off: leave it for you to handle.">
+        <label><input type="checkbox" class="switch" id="RESTART_WHEN_CANNOT_RESUME">
           Restart them from the beginning</label>
       </div>
 
-      <div class="row" data-info="How many times one file may be started over from 0 bytes. Higher gets awkward servers through eventually, but each restart throws away everything downloaded so far.">
+      <div class="row" data-info="How many times one file may start over from 0. 3 suits most people. Every restart downloads the whole file again.">
         <label for="MAX_RESTARTS">Restart the same file at most</label>
         <div class="control"><input type="number" id="MAX_RESTARTS"> times</div>
         <p class="hint" data-for="MAX_RESTARTS"></p>
       </div>
 
-      <div class="row" data-info="Files bigger than this are never started over automatically, so a huge download isn&#x27;t thrown away and fetched again without you choosing to. Lower protects your data allowance; 0 restarts any size.">
+      <div class="row" data-info="Bigger files are never started over automatically. Pick what your connection can re-download in about 15 minutes: 1 Mbps → 100 · 10 Mbps → 1000 · 50 Mbps or faster → 5000. On a capped data plan, keep it low.">
         <label for="MAX_RESTART_SIZE_MB">Don't restart files bigger than</label>
         <div class="control"><input type="number" id="MAX_RESTART_SIZE_MB"> MB</div>
         <p class="hint" data-for="MAX_RESTART_SIZE_MB">
@@ -91,14 +93,14 @@
     <section>
       <h2>When it gives up</h2>
 
-      <div class="row check" data-info="On: once it gives up, the download is cancelled and its half-finished file deleted. Off: the download stays in the list with its partial file, so you can press retry later and keep what you already have.">
-        <label><input type="checkbox" id="CANCEL_WHEN_GIVING_UP">
+      <div class="row check" data-info="On: delete the half-finished file when it gives up. Off: keep it so you can retry later. On a slow connection (under about 5 Mbps), turn this off.">
+        <label><input type="checkbox" class="switch" id="CANCEL_WHEN_GIVING_UP">
           Cancel the download</label>
-        <p class="hint">Untick to leave it in the list so you can retry it by hand.</p>
+        <p class="hint">Turn off to leave it in the list so you can retry it by hand.</p>
       </div>
 
-      <div class="row check" data-info="Pop-up messages from the extension, e.g. when it gives up on a download or one needs your attention. Off keeps it silent; you can still see everything in the toolbar popup.">
-        <label><input type="checkbox" id="SHOW_NOTIFICATIONS">
+      <div class="row check" data-info="Pop-ups when it gives up or a download needs you. Off keeps it silent; the toolbar button still shows everything.">
+        <label><input type="checkbox" class="switch" id="SHOW_NOTIFICATIONS">
           Show desktop notifications</label>
         <p class="hint">When it gives up, or when a download needs your attention.</p>
       </div>
@@ -108,18 +110,18 @@
       <summary>Advanced</summary>
       <p class="intro">You probably don't need to change these.</p>
 
-      <div class="row check" data-info="Firefox can report a dropped connection as “cancelled by you”. Ticked: when in doubt it leaves the download alone, so your own cancels always stick. Unticked: it retries more broken downloads, but may also restart ones you cancelled on purpose.">
-        <label><input type="checkbox" id="ASSUME_USER_CANCELED_IS_REAL">
+      <div class="row check" data-info="Firefox sometimes says you cancelled a download when the connection actually dropped. On (recommended): your own cancels always stick. Off: more downloads get retried, but ones you cancelled may restart.">
+        <label><input type="checkbox" class="switch" id="ASSUME_USER_CANCELED_IS_REAL">
           If unsure whether I cancelled a download, assume I did</label>
         <p class="hint">
           Firefox sometimes reports a dropped connection as "cancelled by you".
-          When the extension can't tell which it was, ticked means it leaves the
-          download alone (safe). Unticked means it retries it — but it will then
+          When the extension can't tell which it was, on means it leaves the
+          download alone (safe). Off means it retries it — but it will then
           also retry downloads you really did cancel.
         </p>
       </div>
 
-      <div class="row" data-info="How long after a connection drop a “cancelled” download is still blamed on the drop. Higher catches more drops on flaky connections, but a download you cancel yourself in that time may get retried.">
+      <div class="row" data-info="A download marked “cancelled” this soon after your connection dropped gets retried. 90 suits most people. If your connection drops often, try 300.">
         <label for="OFFLINE_GRACE_SECONDS">Blame the connection if it was down in the last</label>
         <div class="control"><input type="number" id="OFFLINE_GRACE_SECONDS"> seconds</div>
         <p class="hint" data-for="OFFLINE_GRACE_SECONDS">
@@ -128,13 +130,13 @@
         </p>
       </div>
 
-      <div class="row check" data-info="On: downloads Firefox paused because the connection went away are resumed automatically. Off: they stay paused until you resume them. Downloads you pause yourself are never touched.">
-        <label><input type="checkbox" id="RESUME_NETWORK_PAUSES">
+      <div class="row check" data-info="Resumes downloads Firefox paused because the internet went away. Downloads you pause yourself are left alone.">
+        <label><input type="checkbox" class="switch" id="RESUME_NETWORK_PAUSES">
           Resume downloads Firefox paused because of the network</label>
         <p class="hint">Downloads you pause yourself while online are always left alone.</p>
       </div>
 
-      <div class="row" data-info="How often the extension wakes up to look for stuck downloads. Lower notices problems and finishes long waits sooner; higher lets it sleep more. Firefox won&#x27;t go below 0.5 minutes.">
+      <div class="row" data-info="How often it checks on stuck downloads. 0.5 (the lowest) is best for almost everyone. Higher only makes long retries happen later.">
         <label for="CHECK_EVERY_MINUTES">Check on stopped downloads every</label>
         <div class="control"><input type="number" id="CHECK_EVERY_MINUTES"> minutes</div>
         <p class="hint" data-for="CHECK_EVERY_MINUTES">
@@ -144,7 +146,7 @@
         </p>
       </div>
 
-      <div class="row" data-info="What happens when a download is started over and a file with its name already exists. “New name” keeps both files and never deletes anything. “Replace” deletes the existing file.">
+      <div class="row" data-info="If a file with the same name already exists. New name: keeps both (safe). Replace: deletes the old file.">
         <label for="RESTART_CONFLICT_ACTION">If a restarted file's name is already taken</label>
         <div class="control">
           <select id="RESTART_CONFLICT_ACTION">
@@ -163,6 +165,7 @@
     </div>
   </form>
 
+  <script src="switch.js"></script>
   <script src="settings.js"></script>
   <script src="options.js"></script>
 </body>

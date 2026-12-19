@@ -73,7 +73,7 @@ line).
 | --- | --- | --- |
 | Automatically resume broken downloads | on | The master switch (also in the toolbar popup) |
 | Wait before the first retry | 1 s | Wait before the first retry |
-| Make each retry wait longer by | ×2 | Each retry waits this much longer than the last |
+| How fast the wait grows | 2 | Each try waits this many times longer than the last (1s, 2s, 4s, 8s…) |
 | Never wait longer than | 60 s | Cap on the waiting time |
 | Give up after | 30 failures | Failures in a row (while online) before giving up |
 | Restart them from the beginning | on | Restart from 0 bytes when resuming isn't possible |

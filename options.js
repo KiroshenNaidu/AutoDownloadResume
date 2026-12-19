@@ -81,6 +81,7 @@ async function save(event) {
 
   // Show what was actually saved — invalid boxes now hold their default.
   fillForm(settings);
+  hasUnsavedChanges = false;
 
   if (problems.length === 0) {
     showStatus("Saved ✓", "ok");
@@ -93,13 +94,16 @@ async function save(event) {
 
 function restoreDefaults() {
   fillForm(DEFAULT_SETTINGS);
+  hasUnsavedChanges = true;
   showStatus("Defaults filled in — press Save to keep them.", "");
 }
 
 // Fill in the slow-connection values (from settings.js). Settings the preset
-// doesn't mention go back to their defaults, so you always get the same result.
+// doesn't mention go back to their defaults, so you always get the same result
+// — except the on/off switches at the top, which stay as they are.
 function useSlowPreset() {
-  fillForm(Object.assign({}, DEFAULT_SETTINGS, SLOW_CONNECTION_PRESET));
+  fillForm(applyPreset(readForm(), "slow"));
+  hasUnsavedChanges = true;
   showStatus("Slow-connection settings filled in — press Save to keep them.", "");
 }
 
@@ -107,7 +111,51 @@ form.addEventListener("submit", save);
 document.getElementById("restore").addEventListener("click", restoreDefaults);
 document.getElementById("slow-preset").addEventListener("click", useSlowPreset);
 
-// Any edit clears the old "Saved ✓" so it's clear the change isn't saved yet.
-form.addEventListener("input", () => showStatus("Unsaved changes", ""));
+// Has the form been changed since it was loaded or saved?
+let hasUnsavedChanges = false;
 
+// Any edit clears the old "Saved ✓" so it's clear the change isn't saved yet.
+form.addEventListener("input", () => {
+  hasUnsavedChanges = true;
+  showStatus("Unsaved changes", "");
+});
+
+// Settings changed somewhere else (the toolbar popup) while this page is open:
+// show them, unless you're in the middle of editing — then your edits win
+// when you press Save.
+browser.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName !== "local" || !changes[SETTINGS_KEY] || hasUnsavedChanges) return;
+  fillForm(cleanSettings(changes[SETTINGS_KEY].newValue).settings);
+});
+
+// Put a small "i" next to every setting that has a data-info="..." explanation
+// in options.html. Hovering it (or tabbing to it) shows the explanation.
+// The icon goes NEXT TO the label, not inside it, so labelFor() above still
+// reads just the label's own words.
+function addInfoIcons() {
+  for (const row of document.querySelectorAll("[data-info]")) {
+    const label = row.querySelector(":scope > label, :scope > button");
+    if (!label) continue;
+
+    const icon = document.createElement("span");
+    icon.className = "info";
+    icon.tabIndex = 0;
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", row.dataset.info);
+    icon.textContent = "i";
+
+    const bubble = document.createElement("span");
+    bubble.className = "info-tip";
+    bubble.setAttribute("aria-hidden", "true");
+    bubble.textContent = row.dataset.info;
+    icon.append(bubble);
+
+    const line = document.createElement("div");
+    line.className = "label-line";
+    label.replaceWith(line);
+    line.append(label, icon);
+  }
+}
+
+addInfoIcons();
 load().catch((err) => showStatus("Could not load settings: " + err.message, "warn"));

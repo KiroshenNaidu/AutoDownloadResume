@@ -26,6 +26,32 @@ To run it from source: open `about:debugging` → **This Firefox** → **Load
 Temporary Add-on** → pick `manifest.json`. Temporary add-ons are removed when
 Firefox restarts.
 
+## Toolbar button
+
+Click the pink-and-purple download icon on the toolbar to see what the extension is doing, and
+change the most-used settings without opening the Options page:
+
+- **Auto-resume downloads** — the master on/off switch
+- **My connection is: Normal / Slow** — switches between the normal settings
+  and the slow-connection settings in one click
+- **Restart if it can't resume** on/off
+- **Notifications** on/off
+
+These save the moment you click them. When a download is waiting for its next
+try, a **↻ Retry now** button skips the wait. Below that:
+
+- every download it's watching, with progress
+- for broken ones: which try it's on, and when the next try is
+- whether you're online — while offline it just waits, and offline time
+  doesn't count as a failed try
+- downloads it's leaving alone, and why ("looks like you cancelled it",
+  "gave up"). If that's wrong, press **Resume it** / **Try again**.
+- **Leave it alone** on a download being retried, if you'd rather it didn't
+- **📁 Downloads folder** and a **⚙ Settings** button for everything else
+
+If you don't see the icon, click the puzzle-piece 🧩 button on the toolbar and
+pin Download Auto-Resume.
+
 ## Configuration
 
 Open the settings from Firefox's menu ☰ → **Add-ons and themes** (or type
@@ -45,8 +71,9 @@ line).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
+| Automatically resume broken downloads | on | The master switch (also in the toolbar popup) |
 | Wait before the first retry | 1 s | Wait before the first retry |
-| Make each retry wait longer by | ×2 | Each retry waits this much longer than the last |
+| How fast the wait grows | 2 | Each try waits this many times longer than the last (1s, 2s, 4s, 8s…) |
 | Never wait longer than | 60 s | Cap on the waiting time |
 | Give up after | 30 failures | Failures in a row (while online) before giving up |
 | Restart them from the beginning | on | Restart from 0 bytes when resuming isn't possible |

@@ -44,6 +44,7 @@ function makeEvent() {
     downloads  the pretend download list (objects shaped like Firefox's DownloadItem)
     online     what navigator.onLine says (default true)
     resume     optional function(id) to control what downloads.resume() does
+    download   optional function(opts) to control what downloads.download() does
 */
 function loadExtension(options = {}) {
   const store = copy(options.stored || {});
@@ -60,7 +61,9 @@ function loadExtension(options = {}) {
     downloadsChanged: makeEvent(),
     downloadsErased: makeEvent(),
     alarm: makeEvent(),
-    connectivity: makeEvent()
+    connectivity: makeEvent(),
+    message: makeEvent(),
+    startup: makeEvent()
   };
 
   const browser = {
@@ -98,6 +101,7 @@ function loadExtension(options = {}) {
       },
       async download(opts) {
         calls.download.push(opts);
+        if (options.download) return options.download(opts);
         return 1000 + calls.download.length;
       },
       async erase(query) {
@@ -128,7 +132,9 @@ function loadExtension(options = {}) {
     },
 
     runtime: {
-      getManifest: () => ({ version: "test" })
+      getManifest: () => ({ version: "test" }),
+      onMessage: events.message,
+      onStartup: events.startup
     }
   };
 
@@ -162,6 +168,8 @@ function loadExtension(options = {}) {
     downloads,
     // Run a bit of code inside the extension, e.g. run("settings.MAX_ATTEMPTS").
     run: (code) => vm.runInContext(code, sandbox),
+    // Pretend the popup sent a message; returns what the background answered.
+    sendMessage: (message) => events.message.listeners[0](message),
     // Wait until the extension has finished loading its settings.
     ready: () => vm.runInContext("settingsReady", sandbox)
   };

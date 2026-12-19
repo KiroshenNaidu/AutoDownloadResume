@@ -7,8 +7,8 @@
   --border: #d6cbe6;
   --input-bg: #ffffff;
   --accent: #8a3fd1;
-  --accent-fill: linear-gradient(90deg, #d9468f, #8150e0);
   --accent-text: #ffffff;
+  --purple: #8150e0; /* the icon's purple, darkened so white text reads on it */
   --ok: #017a40;
   --warn: #a7341f;
   --track: #e6def2;
@@ -23,9 +23,9 @@
     --muted: #b4b1bd;
     --border: #403e48;
     --input-bg: #28272e;
-    --accent: #ff8ac4;
-    --accent-fill: linear-gradient(90deg, #ff8ac4, #b68aff);
+    --accent: #b68aff;
     --accent-text: #1c1033;
+    --purple: #b68aff; /* the icon's purple */
     --ok: #54ffbd;
     --warn: #ff9aa2;
     --track: #46444f;
@@ -202,7 +202,7 @@ button {
 }
 
 button.primary {
-  background: var(--accent-fill);
+  background: var(--purple);
   border-color: transparent;
   color: var(--accent-text);
   font-weight: 600;

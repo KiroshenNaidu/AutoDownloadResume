@@ -25,7 +25,7 @@
 
 .switch-track {
   --off: #6e6b78;   /* coin colour when off (sad face): muted grey */
-  --on: #ff8ac4;    /* coin colour when on (happy face): the pink from the icon */
+  --on: #b68aff;    /* coin colour when on (happy face): the purple from the icon */
   --edge: #16171d;
 
   font-size: var(--switch-size, 8px); /* 1em = this; the whole switch scales */
@@ -147,14 +147,14 @@
 /* ---- turned on ---- */
 
 .switch:checked + .switch-track {
-  background: #120d12;
-  border-color: #1a1419;
+  background: #100d16;
+  border-color: #18141f;
 }
 
 .switch:checked + .switch-track .switch-mark-on {
   opacity: 0.85;
   transform: translateY(-50%) scale(1.15) rotate(5deg);
-  filter: drop-shadow(0 0 4px rgba(255, 138, 196, 0.5));
+  filter: drop-shadow(0 0 4px rgba(182, 138, 255, 0.5));
 }
 
 .switch:checked + .switch-track .switch-mark-off {
@@ -170,7 +170,7 @@
     inset 0 0.19em 0 rgba(255, 255, 255, 0.32),
     inset 0 -0.19em 0 rgba(0, 0, 0, 0.22),
     0 0.25em 0.5em rgba(0, 0, 0, 0.45),
-    0 0 1.1em rgba(255, 138, 196, 0.5);
+    0 0 1.1em rgba(182, 138, 255, 0.5);
 }
 
 .switch:checked + .switch-track .switch-coin::after {

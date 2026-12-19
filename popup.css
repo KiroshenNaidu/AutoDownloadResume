@@ -8,8 +8,8 @@
   --track: #e6def2;
   --button-bg: #f5f0fb;
   --accent: #8a3fd1;
-  --accent-fill: linear-gradient(90deg, #d9468f, #8150e0);
   --accent-text: #ffffff;
+  --purple: #8150e0; /* the icon's purple, darkened so white text reads on it */
   --ok: #017a40;
   --retrying: #8150e0;
   --waiting: #8a5a00;
@@ -26,9 +26,9 @@
     --border: #3c3a44;
     --track: #46444f;
     --button-bg: #2b2a31;
-    --accent: #ff8ac4;
-    --accent-fill: linear-gradient(90deg, #ff8ac4, #b68aff);
+    --accent: #b68aff;
     --accent-text: #1c1033;
+    --purple: #b68aff; /* the icon's purple */
     --ok: #54ffbd;
     --retrying: #b68aff;
     --waiting: #ffd567;
@@ -83,7 +83,7 @@ footer button {
 }
 
 .folder-icon {
-  color: #ff8ac4; /* the pink from the logo */
+  color: #b68aff; /* the purple from the logo */
 }
 
 #retry-bar {
@@ -151,7 +151,7 @@ footer button {
 }
 
 .segmented button[aria-pressed="true"] {
-  background: var(--accent-fill);
+  background: var(--purple);
   color: var(--accent-text);
   font-weight: 600;
 }

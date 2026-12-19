@@ -322,11 +322,23 @@ async function restartFromScratch(item, state, how) {
 
 /* ---------- the core routine ---------------------------------------------- */
 
+// A "Resume it" press is meant for the download as it is right now. If we
+// return without acting on it, throw it away — otherwise it would sit there
+// and, much later, make us retry a download you really did cancel.
+function dropUnusedOverride(id) {
+  return withState((state) => {
+    if (state[id] && state[id].override) delete state[id].override;
+  });
+}
+
 async function handleBroken(id, options) {
   await settingsReady;
 
   // Switched off in the toolbar popup? Then leave everything alone.
-  if (!settings.AUTO_RESUME_ENABLED) return;
+  if (!settings.AUTO_RESUME_ENABLED) {
+    await dropUnusedOverride(id);
+    return;
+  }
 
   const immediate = Boolean(options && options.immediate);
   const item = await getDownload(id);
@@ -353,7 +365,10 @@ async function handleBroken(id, options) {
 
   let verdict = classify(item, { currentlyOffline: !online, offlineRecently: offlineRecently });
 
-  if (verdict === "ignore") return;
+  if (verdict === "ignore") {
+    if (flags.override) await dropUnusedOverride(id);
+    return;
+  }
 
   // You pressed "Resume it" in the toolbar popup (or ran forgetDecision): you've
   // told us this one SHOULD be retried, whatever it looks like.
@@ -469,8 +484,12 @@ async function onConnectivityRestored(why) {
 
   await withState((state) => {
     for (const item of stopped) {
-      if (state[item.id] && (state[item.id].abandoned || state[item.id].respectUser)) continue;
-      state[item.id] = touch({ attempts: 0, nextTryAt: 0, lastBytes: item.bytesReceived });
+      const old = state[item.id];
+      if (old && (old.abandoned || old.respectUser)) continue;
+      const entry = { attempts: 0, nextTryAt: 0, lastBytes: item.bytesReceived };
+      // You pressed "Resume it" while offline: that still counts now we're back.
+      if (old && old.override) entry.override = true;
+      state[item.id] = touch(entry);
     }
   });
 
@@ -481,11 +500,16 @@ async function onConnectivityRestored(why) {
 
 /* ---------- housekeeping -------------------------------------------------- */
 
+// Throw away retry bookkeeping nobody has touched for a day. DECISIONS are
+// kept ("leave it alone", "gave up", "replaced by a restart"): forgetting one
+// would make the next check retry a download you or we chose to leave. They
+// still go when the download is erased, finishes, runs again, or Firefox restarts.
 async function pruneOldEntries() {
   await withState((state) => {
     const cutoff = Date.now() - STATE_MAX_AGE_MS;
     for (const key of Object.keys(state)) {
       const entry = state[key];
+      if (entry && (entry.respectUser || entry.abandoned)) continue;
       if (!entry || !entry.updatedAt || entry.updatedAt < cutoff) delete state[key];
     }
   });
@@ -577,6 +601,20 @@ browser.downloads.onChanged.addListener(async (delta) => {
   if (delta.state && delta.state.current === "complete") {
     withState((state) => {
       delete state[delta.id];
+    });
+  }
+
+  // It's running again — you resumed it yourself (e.g. after we gave up, or
+  // after a pause or cancel we left alone). Forget that old decision, so if it
+  // breaks again it's judged afresh instead of being ignored forever.
+  // "Leave it alone" from the popup is your explicit wish, so that one stays.
+  const runningAgain =
+    (delta.state && delta.state.current === "in_progress") ||
+    (delta.paused && delta.paused.current === false);
+  if (runningAgain) {
+    withState((state) => {
+      const entry = state[delta.id];
+      if (entry && entry.respectUser && entry.why !== "user-ignored") delete state[delta.id];
     });
   }
 });

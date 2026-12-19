@@ -494,6 +494,81 @@ test("a resume that breaks again is logged, not crashed on", async () => {
   assert.equal(stateOf(ext)[1].attempts, 1);
 });
 
+/* ---------- remembered decisions stay correct over time ---------------------- */
+
+test("after giving up, resuming it yourself means it's auto-resumed again if it breaks", async () => {
+  // Used to keep the "gave up" mark forever, so a download you restarted by
+  // hand was never rescued again (and the popup still said "Gave up").
+  const ext = await start({
+    downloads: [makeDownload()],
+    stored: { ...failedThreeTimes, settings: { MAX_ATTEMPTS: 3, CANCEL_WHEN_GIVING_UP: false } }
+  });
+  await ext.run("handleBroken(1)");
+  assert.equal(stateOf(ext)[1].why, "gave-up");
+
+  await ext.events.downloadsChanged.fire({ id: 1, state: { previous: "interrupted", current: "in_progress" } });
+  await flush();
+  assert.equal(stateOf(ext)[1], undefined);
+
+  await ext.run("handleBroken(1)"); // it broke again
+  assert.deepEqual(ext.calls.resume, [1]);
+});
+
+test("'Leave it alone' still holds after you resume the download yourself", async () => {
+  const ext = await start({ downloads: [makeDownload()] });
+  await ext.sendMessage({ type: "stop-watching", id: 1 });
+  await ext.events.downloadsChanged.fire({ id: 1, paused: { previous: true, current: false } });
+  await flush();
+  assert.equal(stateOf(ext)[1].why, "user-ignored");
+});
+
+test("decisions don't expire after a day; old retry bookkeeping does", async () => {
+  // Used to forget "leave it alone" after 24 hours and start retrying.
+  const twoDaysAgo = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const ext = await start({
+    downloads: [makeDownload({ id: 1 })],
+    stored: {
+      autoResumeState: {
+        1: { respectUser: true, announced: true, why: "user-ignored", updatedAt: twoDaysAgo },
+        2: { attempts: 4, nextTryAt: 0, lastBytes: 0, updatedAt: twoDaysAgo }
+      }
+    }
+  });
+  await ext.events.alarm.fire({ name: "auto-resume-sweep" });
+  await flush();
+  assert.deepEqual(ext.calls.resume, []);
+  assert.equal(stateOf(ext)[1].why, "user-ignored");
+  assert.equal(stateOf(ext)[2], undefined);
+});
+
+test("'Resume it' pressed while offline still counts when the connection comes back", async () => {
+  // Used to be dropped on reconnect, so a disk-full download stayed left alone.
+  const ext = await start({ downloads: [makeDownload({ error: "FILE_NO_SPACE" })], online: false });
+  await ext.sendMessage({ type: "resume-download", id: 1 });
+  await flush();
+  assert.deepEqual(ext.calls.resume, []);
+
+  ext.run("navigator.onLine = true");
+  await ext.events.connectivity.fire();
+  await flush();
+  assert.deepEqual(ext.calls.resume, [1]);
+});
+
+test("'Resume it' pressed while switched off doesn't linger and undo a later cancel", async () => {
+  // Used to stay saved; turning back on then retried a download you'd cancelled.
+  const ext = await start({
+    downloads: [makeDownload({ error: "USER_CANCELED" })],
+    stored: { settings: { AUTO_RESUME_ENABLED: false } }
+  });
+  await ext.sendMessage({ type: "resume-download", id: 1 });
+  await flush();
+  assert.equal(stateOf(ext)[1].override, undefined);
+
+  await ext.browser.storage.local.set({ settings: { AUTO_RESUME_ENABLED: true } });
+  await flush();
+  assert.deepEqual(ext.calls.resume, []);
+});
+
 /* ---------- Firefox restarting ----------------------------------------------- */
 
 test("when Firefox starts, decisions saved by download number are forgotten", async () => {

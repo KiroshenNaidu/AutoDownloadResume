@@ -128,4 +128,34 @@ browser.storage.onChanged.addListener((changes, areaName) => {
   fillForm(cleanSettings(changes[SETTINGS_KEY].newValue).settings);
 });
 
+// Put a small "i" next to every setting that has a data-info="..." explanation
+// in options.html. Hovering it (or tabbing to it) shows the explanation.
+// The icon goes NEXT TO the label, not inside it, so labelFor() above still
+// reads just the label's own words.
+function addInfoIcons() {
+  for (const row of document.querySelectorAll("[data-info]")) {
+    const label = row.querySelector(":scope > label, :scope > button");
+    if (!label) continue;
+
+    const icon = document.createElement("span");
+    icon.className = "info";
+    icon.tabIndex = 0;
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", row.dataset.info);
+    icon.textContent = "i";
+
+    const bubble = document.createElement("span");
+    bubble.className = "info-tip";
+    bubble.setAttribute("aria-hidden", "true");
+    bubble.textContent = row.dataset.info;
+    icon.append(bubble);
+
+    const line = document.createElement("div");
+    line.className = "label-line";
+    label.replaceWith(line);
+    line.append(label, icon);
+  }
+}
+
+addInfoIcons();
 load().catch((err) => showStatus("Could not load settings: " + err.message, "warn"));

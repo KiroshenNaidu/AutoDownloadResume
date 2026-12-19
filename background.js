@@ -156,7 +156,12 @@ function displayName(item) {
 async function notify(title, message) {
   if (!settings.SHOW_NOTIFICATIONS) return;
   try {
-    await browser.notifications.create({ type: "basic", title, message });
+    await browser.notifications.create({
+      type: "basic",
+      iconUrl: "icons/icon-128.png",
+      title,
+      message
+    });
   } catch (err) {
     log("could not show notification:", err);
   }
@@ -219,8 +224,12 @@ function classify(item, opts) {
 
 /* ---------- giving up ----------------------------------------------------- */
 
-async function giveUp(item, reason) {
+// state is the saved bookkeeping (see withState). We record that we gave up,
+// so later checks leave this download alone instead of starting all over again
+// — which matters when "Cancel the download" is off and it stays in the list.
+async function giveUp(state, item, reason) {
   log(`giving up on #${item.id} (${displayName(item)}): ${reason}`);
+  state[item.id] = touch({ respectUser: true, announced: true, why: "gave-up", reason });
 
   if (settings.CANCEL_WHEN_GIVING_UP) {
     try {
@@ -235,20 +244,24 @@ async function giveUp(item, reason) {
 
 /* ---------- restarting from scratch --------------------------------------- */
 
-async function restartFromScratch(item, state) {
+// how.forced = you asked for this one by hand, so skip the size limit.
+async function restartFromScratch(item, state, how) {
+  const forced = Boolean(how && how.forced);
+
   if (!settings.RESTART_WHEN_CANNOT_RESUME) {
-    await giveUp(item, "this download cannot be resumed");
+    await giveUp(state, item, "cannot be resumed");
     return;
   }
 
   if (!/^https?:\/\//i.test(item.url || "")) {
-    await giveUp(item, "cannot be resumed and its link cannot be re-requested");
+    await giveUp(state, item, "cannot be resumed and its link cannot be re-requested");
     return;
   }
 
   const sizeMB = item.totalBytes > 0 ? Math.round(item.totalBytes / (1024 * 1024)) : -1;
 
-  if (settings.MAX_RESTART_SIZE_MB > 0 && item.totalBytes > settings.MAX_RESTART_SIZE_MB * 1024 * 1024) {
+  const tooBig = settings.MAX_RESTART_SIZE_MB > 0 && item.totalBytes > settings.MAX_RESTART_SIZE_MB * 1024 * 1024;
+  if (tooBig && !forced) {
     state[item.id] = touch({ respectUser: true, announced: true, why: "too big to auto-restart" });
     log(
       `#${item.id} (${displayName(item)}) cannot be resumed and is ${sizeMB} MB — ` +
@@ -266,7 +279,7 @@ async function restartFromScratch(item, state) {
 
   if (record.restarts >= settings.MAX_RESTARTS) {
     delete state[urlKey];
-    await giveUp(item, `restarted ${settings.MAX_RESTARTS} times and still failing`);
+    await giveUp(state, item, `was restarted ${settings.MAX_RESTARTS} times and still failed`);
     return;
   }
 
@@ -274,7 +287,12 @@ async function restartFromScratch(item, state) {
   state[urlKey] = touch(record);
   state[item.id] = touch({ abandoned: true });
 
-  const options = { url: item.url, conflictAction: settings.RESTART_CONFLICT_ACTION };
+  const plainOptions = { url: item.url, conflictAction: settings.RESTART_CONFLICT_ACTION };
+  // A download from a private window must be restarted as private too, or it
+  // would show up in normal download history.
+  if (item.incognito) plainOptions.incognito = true;
+
+  const options = { ...plainOptions };
   const name = shortName(item);
   if (name) options.filename = name;
 
@@ -286,14 +304,11 @@ async function restartFromScratch(item, state) {
     );
   } catch (err) {
     try {
-      const newId = await browser.downloads.download({
-        url: item.url,
-        conflictAction: settings.RESTART_CONFLICT_ACTION
-      });
+      const newId = await browser.downloads.download(plainOptions);
       log(`restart ${record.restarts}/${settings.MAX_RESTARTS} of "${displayName(item)}" — new download #${newId}`);
     } catch (err2) {
       log(`restart of "${displayName(item)}" failed:`, err2);
-      await giveUp(item, "could not be restarted (the link may have expired)");
+      await giveUp(state, item, "could not be restarted (the link may have expired)");
       return;
     }
   }
@@ -309,13 +324,18 @@ async function restartFromScratch(item, state) {
 
 async function handleBroken(id, options) {
   await settingsReady;
+
+  // Switched off in the toolbar popup? Then leave everything alone.
+  if (!settings.AUTO_RESUME_ENABLED) return;
+
   const immediate = Boolean(options && options.immediate);
   const item = await getDownload(id);
 
   const flags = await withState((state) => ({
     abandoned: Boolean(state[id] && state[id].abandoned),
     respectUser: Boolean(state[id] && state[id].respectUser),
-    announced: Boolean(state[id] && state[id].announced)
+    announced: Boolean(state[id] && state[id].announced),
+    override: Boolean(state[id] && state[id].override)
   }));
 
   if (flags.abandoned || flags.respectUser) return;
@@ -331,9 +351,13 @@ async function handleBroken(id, options) {
   const offlineAt = await lastOfflineAt();
   const offlineRecently = Date.now() - offlineAt < settings.OFFLINE_GRACE_SECONDS * 1000;
 
-  const verdict = classify(item, { currentlyOffline: !online, offlineRecently: offlineRecently });
+  let verdict = classify(item, { currentlyOffline: !online, offlineRecently: offlineRecently });
 
   if (verdict === "ignore") return;
+
+  // You pressed "Resume it" in the toolbar popup (or ran forgetDecision): you've
+  // told us this one SHOULD be retried, whatever it looks like.
+  if (flags.override) verdict = "network";
 
   if (verdict === "permanent" || verdict === "user-canceled" || verdict === "user-paused") {
     const explanations = {
@@ -344,7 +368,7 @@ async function handleBroken(id, options) {
 
     if (!flags.announced) {
       log(`#${id} (${displayName(item)}) left alone — ${explanations[verdict]}`);
-      log(`   if that's wrong, run:  forgetDecision(${id})`);
+      log(`   if that's wrong, press "Resume it" in the toolbar popup`);
     }
     await withState((state) => {
       state[id] = touch({ respectUser: true, announced: true, why: verdict });
@@ -371,6 +395,11 @@ async function handleBroken(id, options) {
     const entry = state[id] || { attempts: 0, nextTryAt: 0, lastBytes: 0 };
     entry.announced = false;
 
+    // The "Resume it" override only counts once. If the download breaks again
+    // later, it's judged the normal way — so a real cancel is respected again.
+    const forced = Boolean(entry.override);
+    delete entry.override;
+
     if (item.bytesReceived > entry.lastBytes) {
       if (entry.attempts > 0) log(`#${id} made progress, resetting strike counter`);
       entry.attempts = 0;
@@ -383,14 +412,13 @@ async function handleBroken(id, options) {
     }
 
     if (entry.attempts >= settings.MAX_ATTEMPTS) {
-      delete state[id];
-      await giveUp(item, `failed ${settings.MAX_ATTEMPTS} times in a row while online`);
+      await giveUp(state, item, `failed ${settings.MAX_ATTEMPTS} times in a row while online`);
       return;
     }
 
     if (!item.canResume) {
       log(`#${id} (${displayName(item)}) cannot be resumed (error: ${item.error || "none"})`);
-      await restartFromScratch(item, state);
+      await restartFromScratch(item, state, { forced });
       return;
     }
 
@@ -464,10 +492,11 @@ async function pruneOldEntries() {
 }
 
 /* ---------- manual override ------------------------------------------------
-   If the extension wrongly decided "you cancelled this", run this in the
-   console to make it forget and start watching that download again:
+   If the extension wrongly decided "you cancelled this" (or gave up too soon),
+   press "Resume it" in the toolbar popup. That sends a message which runs
+   forgetDecision(id). You can also run it yourself in the console:
 
-     forgetDecision(2)      <- where 2 is the download id
+     forgetDecision(2)      <- retry download 2 now, whatever it looks like
      forgetDecision()       <- forget every decision
 --------------------------------------------------------------------------- */
 async function forgetDecision(id) {
@@ -476,13 +505,41 @@ async function forgetDecision(id) {
       for (const key of Object.keys(state)) delete state[key];
       log("cleared all remembered decisions");
     } else {
-      delete state[id];
-      log(`cleared remembered decision for #${id}`);
+      // Not just "forget" — if we only forgot, the next check would look at the
+      // same evidence and make the same decision again. So mark it to be
+      // retried no matter what (once).
+      state[id] = touch({ attempts: 0, nextTryAt: 0, lastBytes: 0, override: true });
+      log(`cleared remembered decision for #${id} — retrying it now`);
     }
   });
   if (id !== undefined) handleBroken(id, { immediate: true });
 }
 self.forgetDecision = forgetDecision;
+
+/* ---------- "Retry now" and "Leave it alone" (toolbar popup) --------------- */
+
+// Skip the remaining wait on every download we're retrying, and try now.
+// Downloads we've decided to leave alone stay left alone.
+async function retryNow() {
+  const stopped = await findStopped();
+  await withState((state) => {
+    for (const item of stopped) {
+      const entry = state[item.id];
+      if (entry && !entry.respectUser && !entry.abandoned) entry.nextTryAt = 0;
+    }
+  });
+  log(`"Retry now" pressed — checking ${stopped.length} stopped download(s)`);
+  for (const item of stopped) handleBroken(item.id, { immediate: true });
+}
+
+// You don't want this one resumed. Treated like a decision we made ourselves,
+// so "Resume it" undoes it.
+async function stopWatching(id) {
+  await withState((state) => {
+    state[id] = touch({ respectUser: true, announced: true, why: "user-ignored" });
+  });
+  log(`#${id} — you asked to leave it alone`);
+}
 
 /* ---------- a look at what Firefox thinks ----------------------------------
    Run  showDownloads()  in the console to dump the real properties.
@@ -541,6 +598,19 @@ if (typeof browser.captivePortal !== "undefined") {
   );
 }
 
+// Firefox numbers downloads from 1 again every time it starts, so a decision
+// saved under "#5" last session would now point at a DIFFERENT download.
+// Forget those on startup. Restart counts are saved by link ("url:..."), so
+// they stay.
+function forgetLastSession() {
+  return withState((state) => {
+    for (const key of Object.keys(state)) {
+      if (!key.startsWith("url:")) delete state[key];
+    }
+  });
+}
+browser.runtime.onStartup.addListener(forgetLastSession);
+
 // The alarm itself is created by loadSettings() above, once we know the interval.
 
 browser.alarms.onAlarm.addListener(async (alarm) => {
@@ -569,6 +639,20 @@ browser.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
+// Messages from the toolbar popup's buttons. Returning the promise lets the
+// popup wait until we've acted on it.
+//   { type: "resume-download", id }  "Resume it" / "Try again"
+//   { type: "stop-watching", id }    "Leave it alone"
+//   { type: "retry-now" }            "Retry now"
+browser.runtime.onMessage.addListener((message) => {
+  if (!message) return;
+  if (message.type === "retry-now") return settingsReady.then(retryNow);
+
+  if (!Number.isInteger(message.id)) return; // never clear EVERY decision by accident
+  if (message.type === "resume-download") return settingsReady.then(() => forgetDecision(message.id));
+  if (message.type === "stop-watching") return stopWatching(message.id);
+});
+
 // The user pressed Save on the Options tab — use the new settings right away,
 // no reload needed. (This also fires for our own "autoResumeState" writes,
 // which we skip.)
@@ -577,10 +661,17 @@ browser.storage.onChanged.addListener(async (changes, areaName) => {
   await settingsReady;
 
   const oldInterval = settings.CHECK_EVERY_MINUTES;
+  const wasEnabled = settings.AUTO_RESUME_ENABLED;
   settings = cleanSettings(changes[SETTINGS_KEY].newValue).settings;
   log("settings updated:", settings);
 
   if (settings.CHECK_EVERY_MINUTES !== oldInterval) startAlarm();
+
+  // Just switched back on: look at stopped downloads now, not at the next check.
+  if (settings.AUTO_RESUME_ENABLED && !wasEnabled) {
+    log("auto-resume switched back on — checking stopped downloads");
+    for (const item of await findStopped()) handleBroken(item.id, { immediate: true });
+  }
 });
 
 log(

@@ -16,6 +16,10 @@
 const SETTINGS_KEY = "settings";
 
 const DEFAULT_SETTINGS = {
+  // The master switch (the toolbar popup has a quick toggle for it).
+  // false = leave every broken download alone until you switch it back on.
+  AUTO_RESUME_ENABLED: true,
+
   // How long to wait before the FIRST retry after a download breaks, in seconds.
   FIRST_RETRY_SECONDS: 1,
 
@@ -104,12 +108,41 @@ const SLOW_CONNECTION_PRESET = {
   CANCEL_WHEN_GIVING_UP: false
 };
 
+// The on/off switches in the toolbar popup. Picking a preset (Normal / Slow)
+// leaves these exactly as you had them — switching to "Slow" shouldn't
+// quietly turn your notifications back on.
+const QUICK_TOGGLES = ["AUTO_RESUME_ENABLED", "SHOW_NOTIFICATIONS", "RESTART_WHEN_CANNOT_RESUME"];
+
+const PRESETS = {
+  normal: {},
+  slow: SLOW_CONNECTION_PRESET
+};
+
+// Settings for a preset ("normal" or "slow"), keeping the quick toggles
+// from `current`.
+function applyPreset(current, presetName) {
+  const result = Object.assign({}, DEFAULT_SETTINGS, PRESETS[presetName]);
+  for (const name of QUICK_TOGGLES) result[name] = current[name];
+  return result;
+}
+
+// Which preset do these settings match? "normal", "slow", or "custom" if
+// you've changed something by hand. The quick toggles don't count.
+function presetOf(settings) {
+  for (const presetName of Object.keys(PRESETS)) {
+    const target = applyPreset(settings, presetName);
+    if (Object.keys(target).every((name) => settings[name] === target[name])) return presetName;
+  }
+  return "custom";
+}
+
 // What counts as a valid value for each setting.
 //   number:  must be between min and max. whole: true = no decimals allowed.
 //   boolean: must be true or false (a tick box).
 //   choice:  must be one of the listed words.
 const SETTING_RULES = {
-  FIRST_RETRY_SECONDS:          { type: "number", min: 1,   max: 3600,    whole: true },
+  AUTO_RESUME_ENABLED:          { type: "boolean" },
+  FIRST_RETRY_SECONDS:         { type: "number", min: 1,   max: 3600,    whole: true },
   BACKOFF_MULTIPLIER:           { type: "number", min: 1,   max: 10 },
   MAX_RETRY_DELAY_SECONDS:      { type: "number", min: 1,   max: 86400,   whole: true },
   MAX_ATTEMPTS:                 { type: "number", min: 1,   max: 1000,    whole: true },

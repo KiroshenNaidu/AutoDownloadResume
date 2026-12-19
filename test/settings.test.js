@@ -1,5 +1,5 @@
 /* Tests for settings.js — the defaults and the value checking.
-   Run all tests with:  node --test test/  */
+   Run all tests with:  node --test "test/*.test.js"  */
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -13,6 +13,7 @@ const clean = (raw) => plain(ext.run("cleanSettings")(raw));
 test("defaults are exactly the values version 2.0 used", () => {
   // If this fails, existing users would see a change in behaviour.
   assert.deepEqual(DEFAULTS, {
+    AUTO_RESUME_ENABLED: true, // new in 2.4; 2.0 was always on
     FIRST_RETRY_SECONDS: 1,
     BACKOFF_MULTIPLIER: 2,
     MAX_RETRY_DELAY_SECONDS: 60,
@@ -49,6 +50,30 @@ test("the slow-connection preset keeps partial files and limits big restarts", (
   const preset = plain(ext.run("SLOW_CONNECTION_PRESET"));
   assert.equal(preset.CANCEL_WHEN_GIVING_UP, false);
   assert.ok(preset.MAX_RESTART_SIZE_MB > 0 && preset.MAX_RESTART_SIZE_MB < DEFAULTS.MAX_RESTART_SIZE_MB);
+});
+
+test("picking a preset keeps the on/off switches as they were", () => {
+  const applyPreset = ext.run("applyPreset");
+  const mine = { ...DEFAULTS, AUTO_RESUME_ENABLED: false, SHOW_NOTIFICATIONS: false, MAX_ATTEMPTS: 77 };
+
+  const slow = plain(applyPreset(mine, "slow"));
+  assert.equal(slow.MAX_ATTEMPTS, plain(ext.run("SLOW_CONNECTION_PRESET")).MAX_ATTEMPTS);
+  assert.equal(slow.AUTO_RESUME_ENABLED, false);
+  assert.equal(slow.SHOW_NOTIFICATIONS, false);
+
+  const normal = plain(applyPreset(mine, "normal"));
+  assert.deepEqual(normal, { ...DEFAULTS, AUTO_RESUME_ENABLED: false, SHOW_NOTIFICATIONS: false });
+});
+
+test("presetOf() recognises each preset, ignoring the on/off switches", () => {
+  const presetOf = ext.run("presetOf");
+  const slow = { ...DEFAULTS, ...plain(ext.run("SLOW_CONNECTION_PRESET")) };
+  assert.equal(presetOf(DEFAULTS), "normal");
+  assert.equal(presetOf({ ...DEFAULTS, SHOW_NOTIFICATIONS: false, AUTO_RESUME_ENABLED: false }), "normal");
+  assert.equal(presetOf(slow), "slow");
+  assert.equal(presetOf({ ...slow, SHOW_NOTIFICATIONS: false }), "slow");
+  assert.equal(presetOf({ ...slow, RESTART_WHEN_CANNOT_RESUME: false }), "slow");
+  assert.equal(presetOf({ ...DEFAULTS, MAX_ATTEMPTS: 31 }), "custom");
 });
 
 test("nothing saved yet gives the defaults, with no complaints", () => {

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Download Auto-Resume settings</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
@@ -14,6 +15,12 @@
     from settings.js, so the numbers only live in one place.
   -->
   <form id="settings-form" novalidate>
+
+    <div class="row check">
+      <label><input type="checkbox" id="AUTO_RESUME_ENABLED">
+        <strong>Automatically resume broken downloads</strong></label>
+      <p class="hint">Untick to pause the extension. Also on the toolbar button.</p>
+    </div>
 
     <div class="preset">
       <p>

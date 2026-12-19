@@ -1,0 +1,269 @@
+/* Same colour idea as the Options page: variables, swapped for dark mode. */
+:root {
+  --bg: #ffffff;
+  --text: #15141a;
+  --muted: #5b5b66;
+  --border: #e0e0e6;
+  --track: #e0e0e6;
+  --button-bg: #f0f0f4;
+  --accent: #0061e0;
+  --accent-text: #ffffff;
+  --ok: #017a40;
+  --retrying: #0061e0;
+  --waiting: #8a5a00;
+  --stopped: #5b5b66;
+  --attention: #c50042;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #2b2a33;
+    --text: #fbfbfe;
+    --muted: #b0b0bb;
+    --border: #52525e;
+    --track: #52525e;
+    --button-bg: #3a3944;
+    --accent: #00ddff;
+    --accent-text: #15141a;
+    --ok: #54ffbd;
+    --retrying: #00ddff;
+    --waiting: #ffd567;
+    --stopped: #b0b0bb;
+    --attention: #ff9aa2;
+    color-scheme: dark;
+  }
+}
+
+body {
+  width: 340px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: message-box;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+header {
+  border-bottom: 1px solid var(--border);
+}
+
+footer {
+  border-top: 1px solid var(--border);
+}
+
+#retry-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+#retry-bar[hidden] {
+  display: none;
+}
+
+/* ---- quick settings ---- */
+
+#quick {
+  padding: 6px 12px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+#custom-note {
+  margin: 0 0 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* A tick box drawn as an on/off switch. */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--track);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: left 0.15s;
+}
+
+.switch:checked {
+  background: var(--accent);
+}
+
+.switch:checked::after {
+  left: 18px;
+}
+
+.switch:focus-visible,
+.segmented button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Two buttons joined together; the chosen one is filled in. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.segmented button {
+  border: none;
+  border-radius: 0;
+  padding: 3px 12px;
+  background: transparent;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+h1 .logo {
+  flex: none;
+  border-radius: 5px;
+}
+
+.pill {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+}
+
+.pill.online {
+  color: var(--ok);
+}
+
+.pill.offline {
+  color: var(--waiting);
+}
+
+main {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+#empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--muted);
+}
+
+/* One download. The coloured left edge shows its kind at a glance. */
+.row {
+  padding: 8px 12px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--kind-colour, var(--border));
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row[data-kind="ok"] { --kind-colour: var(--ok); }
+.row[data-kind="retrying"] { --kind-colour: var(--retrying); }
+.row[data-kind="waiting"] { --kind-colour: var(--waiting); }
+.row[data-kind="stopped"] { --kind-colour: var(--stopped); }
+.row[data-kind="attention"] { --kind-colour: var(--attention); }
+
+.name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.status {
+  color: var(--kind-colour);
+  font-weight: 600;
+}
+
+.size,
+.detail {
+  color: var(--muted);
+}
+
+.bar {
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.bar > div {
+  height: 100%;
+  background: var(--kind-colour);
+}
+
+button {
+  font: inherit;
+  padding: 3px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--button-bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.row button {
+  margin-top: 6px;
+}
